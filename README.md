@@ -1,6 +1,6 @@
 # empty-recipe-messenger
 
-A recipe for [Empty](https://empty.rcusahlberg.se): a person's builder agent follows [RECIPE.md](RECIPE.md) to bring their Facebook Messenger chats into the app. It adds the `messages-messenger` module, which talks to [messenger-helper](https://github.com/marcus13371337/messenger-helper).
+A recipe for [Empty](https://start-empty.com): a person's builder agent follows [RECIPE.md](RECIPE.md) to bring their Facebook Messenger chats into the app. It adds the `messages-messenger` module, which talks to [messenger-helper](https://github.com/marcus13371337/messenger-helper).
 
 **Unofficial.** Meta offers no API for personal accounts. Using an unofficial client is against Meta's terms and may get an account flagged. The person takes that risk knowingly; the recipe has their builder tell them first.
 
