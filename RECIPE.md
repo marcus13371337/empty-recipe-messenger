@@ -15,7 +15,7 @@ Tell the person, in your own words, and go on only on their yes:
 
 ## Needs
 
-- Empty 0.9.16 or newer. An older app refuses the module.
+- Empty 0.10.0 or newer: its tests use that app's testing kit, so `empty check` fails on an older one.
 - A Mac with Apple silicon or Intel.
 
 ## Add it
