@@ -366,7 +366,7 @@ test("a Messenger file can't be opened on the Mac", async () => {
 
   await expect(
     engine.run("messages-messenger/openAttachment", { account: "messenger", id: "r1" }),
-  ).rejects.toThrow("Its source cannot do this.");
+  ).rejects.toMatchObject({ reason: "cannot_do_here" });
 });
 
 test("a chat opens in Messenger at facebook.com/messages", async () => {
@@ -380,7 +380,7 @@ test("a chat opens in Messenger at facebook.com/messages", async () => {
   expect(opened).toEqual(["https://www.facebook.com/messages/t/200"]);
 });
 
-test("a sync with the Messenger connection gone marks the account gone", async () => {
+test("a sync with the Messenger connector gone marks the account gone", async () => {
   const { engine, fake } = await setUp();
   fake.chat("t1", [ANNA]);
   await engine.job("messages-messenger/sync");
@@ -390,6 +390,19 @@ test("a sync with the Messenger connection gone marks the account gone", async (
 
   const [account] = await engine.collection("messages/accounts").query({});
   expect(account?.gone_at).not.toBeNull();
+});
+
+test("a sync leaves the person's other stdio connectors alone", async () => {
+  const { engine, fake } = await setUp({ otherStdio: ["notes"] });
+  fake.chat("t1", [ANNA]);
+
+  await engine.job("messages-messenger/sync");
+
+  const accounts = await engine.collection("messages/accounts").query({});
+  expect(accounts.map(({ source_id, problem }) => ({ source_id, problem }))).toEqual([
+    { source_id: "messenger", problem: null },
+  ]);
+  expect(engine.calls.filter(({ connector }) => connector === "notes")).toEqual([]);
 });
 
 test("a sync lists as many of the most recent chats as the chats setting says", async () => {
@@ -457,6 +470,22 @@ test("raising chats brings in a quiet chat's messages within the kept days", asy
   await engine.set("messages-messenger/chats", 2);
 
   expect((await chat("t1")).messages.map(({ text }) => text)).toEqual(["Quiet for a while"]);
+});
+
+test("a resync reads every chat over all the kept days again", async () => {
+  const { engine, fake, chat } = await setUp();
+  fake.chat("t1", [ANNA]);
+  fake.said("t1", ANNA, "Today", 10);
+  await engine.job("messages-messenger/sync");
+  fake.said("t1", ANNA, "Missed two days ago", 60 * 24 * 2);
+  await engine.job("messages-messenger/sync");
+
+  await engine.job("messages-messenger/resync");
+
+  expect((await chat("t1")).messages.map(({ text }) => text)).toEqual([
+    "Missed two days ago",
+    "Today",
+  ]);
 });
 
 test("a re-read of more kept days that was cut short is done by the next sync", async () => {

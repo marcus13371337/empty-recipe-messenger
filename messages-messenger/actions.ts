@@ -6,8 +6,9 @@ export async function older(
   context: JobContext,
   { conversation, before, limit }: ActionArgs<"messages-messenger/older">,
 ) {
+  const connector = await context.sources.connector({ kind: "stdio" }, CONNECTOR);
   const answer = objectOf(
-    await context.connectors.call(CONNECTOR, "earlier", { conversation, before, limit }),
+    await context.connectors.call(connector, "earlier", { conversation, before, limit }),
   );
   return { messages: listOf(answer.messages).flatMap((entry) => keptMessage(entry) ?? []) };
 }
@@ -20,7 +21,8 @@ export async function attachment(
   context: JobContext,
   { id }: ActionArgs<"messages-messenger/attachment">,
 ) {
-  const answer = objectOf(await context.connectors.call(CONNECTOR, "attachment", { id }));
+  const connector = await context.sources.connector({ kind: "stdio" }, CONNECTOR);
+  const answer = objectOf(await context.connectors.call(connector, "attachment", { id }));
   const file = objectOf(answer.file);
   const base64 = textOf(file.base64);
   const mediaType = textOf(file.media_type);

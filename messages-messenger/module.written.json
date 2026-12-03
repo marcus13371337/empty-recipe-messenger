@@ -17,7 +17,9 @@
   },
   "sourceOf": "messages",
   "connectors": [
-    "messenger"
+    {
+      "kind": "stdio"
+    }
   ],
   "helperPrograms": {
     "messenger": {
@@ -47,6 +49,10 @@
   },
   "jobs": [
     {
+      "job": "resync",
+      "timeout": "10m"
+    },
+    {
       "job": "send",
       "timeout": "5m"
     },
@@ -74,12 +80,9 @@
     },
     {
       "job": "sync",
-      "connector": "messenger",
-      "on": [
-        "changed",
-        "added",
-        "removed"
-      ]
+      "connector": {
+        "kind": "stdio"
+      }
     },
     {
       "job": "sync",
