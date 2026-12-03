@@ -392,6 +392,19 @@ test("a sync with the Messenger connector gone marks the account gone", async ()
   expect(account?.gone_at).not.toBeNull();
 });
 
+test("a sync leaves the person's other stdio connectors alone", async () => {
+  const { engine, fake } = await setUp({ otherStdio: ["notes"] });
+  fake.chat("t1", [ANNA]);
+
+  await engine.job("messages-messenger/sync");
+
+  const accounts = await engine.collection("messages/accounts").query({});
+  expect(accounts.map(({ source_id, problem }) => ({ source_id, problem }))).toEqual([
+    { source_id: "messenger", problem: null },
+  ]);
+  expect(engine.calls.filter(({ connector }) => connector === "notes")).toEqual([]);
+});
+
 test("a sync lists as many of the most recent chats as the chats setting says", async () => {
   const { engine, fake, chat } = await setUp();
   fake.chat("t1", [ANNA]);

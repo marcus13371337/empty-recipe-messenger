@@ -171,7 +171,10 @@ export function fakeHelper() {
   };
 }
 
-export async function setUp({ alongside = [] }: { alongside?: string[] } = {}) {
+export async function setUp({
+  alongside = [],
+  otherStdio = [],
+}: { alongside?: string[]; otherStdio?: string[] } = {}) {
   const fake = fakeHelper();
   const connector = messengerConnector();
   const mac = { control: async () => "" };
@@ -182,8 +185,12 @@ export async function setUp({ alongside = [] }: { alongside?: string[] } = {}) {
   await connector.watch?.(() => (changes += 1), { ...context, signal: stop.signal });
   const engine = await testEngine({
     modules: ["messages-messenger", ...alongside],
-    connectors: [{ name: "messenger", kind: "stdio" }],
-    connector: async (_server, tool, args) => {
+    connectors: [
+      { name: "messenger", kind: "stdio" },
+      ...otherStdio.map((name) => ({ name, kind: "stdio" as const })),
+    ],
+    connector: async (server, tool, args) => {
+      if (server !== "messenger") throw new Error(`${server} has no Messenger.`);
       const found = connector.tools[tool];
       if (!found) throw new Error(`No tool "${tool}".`);
       return found.run(args, context);
