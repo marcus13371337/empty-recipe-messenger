@@ -49,7 +49,8 @@ async function freshMessages(
   return found;
 }
 
-async function readsFrom(context: JobContext, since: number) {
+async function readsFrom(context: JobContext, since: number, fromStart: boolean) {
+  if (fromStart) return () => since;
   const [kept] = await context
     .collection("messages/accounts")
     .query({ where: { source: context.module, source_id: ACCOUNT.id } });
@@ -65,12 +66,16 @@ async function readsFrom(context: JobContext, since: number) {
   return (conversation: string) => (keptChats.has(conversation) ? syncedAt : since);
 }
 
-async function syncAccount(context: JobContext, connector: ListedConnector) {
+async function syncAccount(
+  context: JobContext,
+  connector: ListedConnector,
+  { fromStart = false } = {},
+) {
   const source = context.module;
   const keptDays = await context.setting("messages-messenger/kept_days");
   const chats = await context.setting("messages-messenger/chats");
   const since = new Date(Date.now() - keptDays * 86_400_000);
-  const readFrom = await readsFrom(context, since.getTime());
+  const readFrom = await readsFrom(context, since.getTime(), fromStart);
   return context.sources.syncing("messages", ACCOUNT, async () => {
     const listed = listingsIn(
       objectOf(await context.connectors.call(connector, "conversations", { limit: chats }))
@@ -107,9 +112,9 @@ export const { sync, resync } = sourceJobs(messenger, {
   every: "5m",
   timeout: "5m",
   syncsOn: ["messages-messenger/kept_days", "messages-messenger/chats"],
-  run: async (context, connector) => {
+  run: async (context, connector, { resync }) => {
     if (connector.name !== CONNECTOR) return;
-    await syncAccount(context, connector);
+    await syncAccount(context, connector, { fromStart: resync });
   },
 });
 
