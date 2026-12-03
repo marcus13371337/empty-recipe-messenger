@@ -15,7 +15,7 @@ Tell the person, in your own words, and go on only on their yes:
 
 ## Needs
 
-- Empty 0.10.0 or newer: its tests use that app's testing kit, so `empty check` fails on an older one.
+- Empty 0.10.6 or newer: `empty check` refuses the module on an older app.
 - A Mac with Apple silicon or Intel.
 
 ## Add it
@@ -25,21 +25,21 @@ Tell the person, in your own words, and go on only on their yes:
 3. `empty check recipes/marcus13371337/empty-recipe-messenger/messages-messenger` type-checks the module and runs its tests on this app.
 4. Tell the person about the risk (above) and who publishes this, and go on only on their yes.
 5. `empty clone marcus13371337/empty-recipe-messenger/messages-messenger messages-messenger` copies it into `modules/`.
-6. Add the connection to `connectors.json`:
+6. Add the connector to `connectors.json`:
 
    ```json
    "messenger": {
      "transport": "stdio",
      "title": "Messenger",
      "command": "empty",
-     "args": ["serve", "modules/messages-messenger/connections/messenger.ts"]
+     "args": ["serve", "modules/messages-messenger/connectors/messenger.ts"]
    }
    ```
 
 7. `empty helper-program add messages-messenger/messenger`. The person sees what the helper is, where it comes from and what it may do, and says yes or no. On their yes, the app opens its sign-in window at facebook.com. They sign in there as they normally do, with any two-step code. The window closes by itself once they are signed in, and the app hands the login to the helper. You never see it, and never ask them to copy cookies or a password.
 8. Add `messages` to `on` in `modules.json`, if it is not there.
 9. Wait until `empty status` shows the helper as `running`, not `starting` or `signed_out`. If it shows `failed`, read its error and fix that before going on. If the person closed the window, or left it until it closed by itself after 15 minutes, `empty helper-program sign-in messages-messenger/messenger` opens it again; so does Sign in under Settings → Connections.
-10. `empty run messages-messenger --job sync` fetches at once. After that, new messages come in as they arrive, and everything is synced again every 5 minutes.
+10. `empty run messages-messenger/sync` fetches at once. After that, new messages come in as they arrive, and everything is synced again every 5 minutes.
 
 ## What the person gets
 
@@ -52,7 +52,7 @@ Not there: starting a new chat, edits, deleted messages, polls, calls, and searc
 
 ## Known limits
 
-- Messages in encrypted chats reach the app only as they arrive. The connection holds them until the next sync keeps them, which is at once. If the connection stops in between, those few are lost.
+- Messages in encrypted chats reach the app only as they arrive. The connector holds them until the next sync keeps them, which is at once. If the connector stops in between, those few are lost.
 - Pictures show in the chat. Other files can't be opened on the Mac from here: the person opens the chat in Messenger, which opens it on facebook.com.
 - A file in an unencrypted chat stays fetchable for a while; after that, the same goes for pictures.
 - The person's own reactions are marked as theirs once the app has seen one of their messages in that chat.
@@ -77,12 +77,14 @@ The helper follows Meta's changes, so new releases come often. To move to one:
 
 New versions come as GitHub releases, offered through `empty follow`.
 
+From 0.7.2 the connector is in `connectors/`: point the `messenger` args in `connectors.json` at `modules/messages-messenger/connectors/messenger.ts`, delete any leftover `connections/`, and tell the person the app asks again to run it, and that the module may now use every stdio connector but calls only `messenger`.
+
 A copy added by hand before 0.5.0, whose `README.md` ends with `From marcus13371337/empty-recipe-messenger at <commit>.`, stops loading on Empty 0.9.14 and is offered nothing. Once, on the person's yes: `empty recipes get marcus13371337/empty-recipe-messenger <that commit>`, then `empty clone marcus13371337/empty-recipe-messenger/messages-messenger messages-messenger --existing`, then `empty recipes get marcus13371337/empty-recipe-messenger` for the latest release, read and check it as in Add it, and `empty follow messages-messenger`. Delete the old `recipes/empty-recipe-messenger/`.
 
 ## Remove it all
 
 1. `empty helper-program remove messages-messenger/messenger`. It deletes the helper's files and its login.
-2. Take the `messenger` connection out of `connectors.json`, then `empty run messages-messenger --job sync`: with the connection gone, Messages marks the account gone.
+2. Take the `messenger` connector out of `connectors.json`, then `empty run messages-messenger/sync`: with the connector gone, Messages marks the account gone.
 3. Delete `modules/messages-messenger/` and `recipes/marcus13371337/empty-recipe-messenger/`.
 4. Tell the person they can log the device out at facebook.com, under Accounts Center, Password and security, Where you're logged in.
 
