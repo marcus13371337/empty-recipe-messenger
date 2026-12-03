@@ -7,12 +7,12 @@ import {
 } from "@empty/module-sdk";
 import { listOf, numberOf, objectOf } from "./json";
 import {
-  ACCOUNT,
   CONNECTOR,
   keptListing,
   keptMessage,
   type Listed,
   type Message,
+  SERVICE,
 } from "./messenger";
 import messenger from "./module";
 
@@ -49,11 +49,10 @@ async function freshMessages(
   return found;
 }
 
-async function readsFrom(context: JobContext, since: number, fromStart: boolean) {
-  if (fromStart) return () => since;
+async function readsFrom(context: JobContext, account: string, since: number) {
   const [kept] = await context
     .collection("messages/accounts")
-    .query({ where: { source: context.module, source_id: ACCOUNT.id } });
+    .query({ where: { source: context.module, source_id: account } });
   if (!kept?.synced_at) return () => since;
   const syncedAt = Date.parse(kept.synced_at) - OVERLAP_MS;
   const keptFrom = kept.newest ? Date.parse(kept.newest) : since;
@@ -69,14 +68,17 @@ async function readsFrom(context: JobContext, since: number, fromStart: boolean)
 async function syncAccount(
   context: JobContext,
   connector: ListedConnector,
-  { fromStart = false } = {},
+  { resync }: { resync: boolean },
 ) {
   const source = context.module;
+  const account = { id: connector.name, title: SERVICE };
   const keptDays = await context.setting("messages-messenger/kept_days");
   const chats = await context.setting("messages-messenger/chats");
   const since = new Date(Date.now() - keptDays * 86_400_000);
-  const readFrom = await readsFrom(context, since.getTime(), fromStart);
-  return context.sources.syncing("messages", ACCOUNT, async () => {
+  const readFrom = resync
+    ? () => since.getTime()
+    : await readsFrom(context, account.id, since.getTime());
+  return context.sources.syncing("messages", account, async () => {
     const listed = listingsIn(
       objectOf(await context.connectors.call(connector, "conversations", { limit: chats }))
         .conversations,
@@ -96,7 +98,7 @@ async function syncAccount(
     });
     const synced = await context.action("messages/sync", {
       source,
-      account: ACCOUNT,
+      account,
       since: since.toISOString(),
       conversations,
       messages,
@@ -112,9 +114,9 @@ export const { sync, resync } = sourceJobs(messenger, {
   every: "5m",
   timeout: "5m",
   syncsOn: ["messages-messenger/kept_days", "messages-messenger/chats"],
-  run: async (context, connector, { resync }) => {
+  run: async (context, connector, reading) => {
     if (connector.name !== CONNECTOR) return;
-    await syncAccount(context, connector, { fromStart: resync });
+    await syncAccount(context, connector, reading);
   },
 });
 
@@ -131,7 +133,7 @@ export const send = job(
         ...(due.text !== null && { text: due.text }),
         ...(due.files.length > 0 && { files: due.files }),
       });
-      await syncAccount(context, connector).catch((unsynced: Error) =>
+      await syncAccount(context, connector, { resync: false }).catch((unsynced: Error) =>
         console.warn(`Sent, but the chat did not sync after it: ${unsynced.message}`),
       );
       return null;

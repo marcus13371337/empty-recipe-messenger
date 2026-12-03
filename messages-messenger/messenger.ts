@@ -3,7 +3,6 @@ import { listOf, numberOf, objectOf, textOf } from "./json";
 
 export const CONNECTOR = "messenger";
 export const HELPER = "messenger";
-export const ACCOUNT = { id: CONNECTOR, title: "Messenger" };
 export const SERVICE = "Messenger";
 
 export type Person = { handle: string; kind: "id"; name: string | null };
