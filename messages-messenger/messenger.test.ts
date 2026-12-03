@@ -366,7 +366,7 @@ test("a Messenger file can't be opened on the Mac", async () => {
 
   await expect(
     engine.run("messages-messenger/openAttachment", { account: "messenger", id: "r1" }),
-  ).rejects.toThrow("Its source cannot do this.");
+  ).rejects.toMatchObject({ reason: "cannot_do_here" });
 });
 
 test("a chat opens in Messenger at facebook.com/messages", async () => {
@@ -380,7 +380,7 @@ test("a chat opens in Messenger at facebook.com/messages", async () => {
   expect(opened).toEqual(["https://www.facebook.com/messages/t/200"]);
 });
 
-test("a sync with the Messenger connection gone marks the account gone", async () => {
+test("a sync with the Messenger connector gone marks the account gone", async () => {
   const { engine, fake } = await setUp();
   fake.chat("t1", [ANNA]);
   await engine.job("messages-messenger/sync");

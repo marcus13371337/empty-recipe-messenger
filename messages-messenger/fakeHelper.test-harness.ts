@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HelperProgram, JsonObject, JsonValue } from "@empty/module-sdk";
 import { testEngine } from "@empty/module-sdk/testing";
-import { messengerConnection } from "./connections/messenger";
+import { messengerConnector } from "./connectors/messenger";
 import { objectOf, textOf } from "./json";
 
 export const ME = { id: "100", name: "Ada" };
@@ -173,18 +173,18 @@ export function fakeHelper() {
 
 export async function setUp({ alongside = [] }: { alongside?: string[] } = {}) {
   const fake = fakeHelper();
-  const connection = messengerConnection();
+  const connector = messengerConnector();
   const mac = { control: async () => "" };
   const session = { keep: async () => {}, read: async () => null, forget: async () => {} };
   const context = { mac, session, helperProgram: () => fake.helper };
   const stop = new AbortController();
   let changes = 0;
-  await connection.watch?.(() => (changes += 1), { ...context, signal: stop.signal });
+  await connector.watch?.(() => (changes += 1), { ...context, signal: stop.signal });
   const engine = await testEngine({
     modules: ["messages-messenger", ...alongside],
     connectors: [{ name: "messenger", kind: "stdio" }],
     connector: async (_server, tool, args) => {
-      const found = connection.tools[tool];
+      const found = connector.tools[tool];
       if (!found) throw new Error(`No tool "${tool}".`);
       return found.run(args, context);
     },

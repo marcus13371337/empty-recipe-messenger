@@ -19,7 +19,7 @@ export default module({
     },
   },
   sourceOf: "messages",
-  connectors: ["messenger"],
+  connectors: [{ kind: "stdio" as const }],
   helperPrograms: {
     messenger: {
       title: "Messenger helper",

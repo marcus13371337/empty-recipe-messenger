@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type {
-  CodeConnection,
+  CodeConnector,
   FailedBecause,
   HelperProgram,
   JsonObject,
@@ -34,7 +34,7 @@ const FINAL_STATES: Record<string, { reason?: FailedBecause }> = {
   logged_out: { reason: "needs_login" },
   needs_person: {},
 };
-export function messengerConnection(): CodeConnection {
+export function messengerConnector(): CodeConnector {
   const people = new People();
   const encrypted = new Set<string>();
   const groups = new Set<string>();
@@ -394,4 +394,4 @@ export function messengerConnection(): CodeConnection {
   };
 }
 
-export default messengerConnection();
+export default messengerConnector();
