@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, failureFrom, test } from "@empty/module-sdk/testing";
-import { openConversation } from "./actions";
+import { chatLink } from "./actions";
 import { ANNA, BO, ME, setUp } from "./fakeHelper.test-harness";
 import { UNSUPPORTED } from "./messenger";
 
@@ -169,7 +169,7 @@ test("an attachment is fetched from the helper, and its file in the helper's fol
   const [message] = (await chat("t1")).messages;
   const attachment = message?.attachments[0];
 
-  const answer = await engine.run("messages-messenger/attachment", {
+  const answer = await engine.run("messages-messenger/messagesAttachment", {
     account: "messenger",
     id: attachment?.id ?? "",
   });
@@ -196,36 +196,42 @@ test("a reply the person said no to is kept as refused by them", async () => {
 });
 
 test("a sync after Meta ended the login says why in the helper's own words", async () => {
-  const { engine, fake } = await setUp();
+  const { engine, fake, call } = await setUp();
   fake.chat("t1", [ANNA]);
   await engine.job("messages-messenger/sync");
 
   fake.logOut("Messenger signed you out. Sign in again to keep your chats coming.");
   await expect(engine.job("messages-messenger/sync")).rejects.toThrow();
 
+  await expect(call("conversations", { limit: 1 })).rejects.toMatchObject({
+    reason: "needs_login",
+  });
   const [account] = await engine.collection("messages/accounts").query({});
   expect(account).toMatchObject({
     problem: "Messenger signed you out. Sign in again to keep your chats coming.",
-    failed_because: "needs_login",
+    connectors: ["messenger"],
   });
 });
 
 test("a sync while Meta wants a security check says so in the helper's words, not as a sign-in", async () => {
-  const { engine, fake } = await setUp();
+  const { engine, fake, call } = await setUp();
   fake.chat("t1", [ANNA]);
   await engine.job("messages-messenger/sync");
 
   fake.needsPerson("Meta wants you to confirm it's you at facebook.com.");
   await expect(engine.job("messages-messenger/sync")).rejects.toThrow();
 
+  const failed = await call("conversations", { limit: 1 }).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  expect(failed).toBeInstanceOf(Error);
+  expect(failed).not.toMatchObject({ reason: "needs_login" });
   const [account] = await engine.collection("messages/accounts").query({});
-  expect(account).toMatchObject({
-    problem: "Meta wants you to confirm it's you at facebook.com.",
-    failed_because: null,
-  });
+  expect(account?.problem).toBe("Meta wants you to confirm it's you at facebook.com.");
 });
 
-test("a failed sync keeps the reason's code beside its words", async () => {
+test("a failed sync keeps its words and the connector it read through", async () => {
   const { engine, fake } = await setUp();
   fake.chat("t1", [ANNA]);
   engine.refuse("messenger", "conversations", failureFrom("Sign in again.", "needs_login"));
@@ -233,7 +239,7 @@ test("a failed sync keeps the reason's code beside its words", async () => {
   await expect(engine.job("messages-messenger/sync")).rejects.toThrow();
 
   const [account] = await engine.collection("messages/accounts").query({});
-  expect(account?.failed_because).toBe("needs_login");
+  expect(account).toMatchObject({ problem: "Sign in again.", connectors: ["messenger"] });
 });
 
 test("a sync that only timed out leaves the account without a problem", async () => {
@@ -255,7 +261,7 @@ test("earlier messages come from the helper's history, older than the ones asked
   fake.said("t1", ANNA, "Second", 30);
   fake.said("t1", ANNA, "Third", 10);
 
-  const { messages } = (await engine.run("messages-messenger/older", {
+  const { messages } = (await engine.run("messages-messenger/messagesOlder", {
     account: "messenger",
     conversation: "t1",
     before: new Date(Date.now() - 20 * 60_000).toISOString(),
@@ -332,7 +338,7 @@ test("asking for earlier messages twice goes on from where the first answer ende
   fake.chat("t1", [ANNA]);
   for (let minute = 500; minute > 0; minute -= 1) fake.said("t1", ANNA, `Line ${minute}`, minute);
   const older = async (before: string) =>
-    (await engine.run("messages-messenger/older", {
+    (await engine.run("messages-messenger/messagesOlder", {
       account: "messenger",
       conversation: "t1",
       before,
@@ -361,23 +367,16 @@ test("the person's own reaction in a chat's history is theirs", async () => {
   expect(cake?.reactions).toMatchObject([{ from: null, from_me: true, kind: "😍" }]);
 });
 
-test("a Messenger file can't be opened on the Mac", async () => {
+test("a chat opens in Messenger at facebook.com/messages", async () => {
   const { engine } = await setUp();
 
-  await expect(
-    engine.run("messages-messenger/openAttachment", { account: "messenger", id: "r1" }),
-  ).rejects.toMatchObject({ reason: "cannot_do_here" });
-});
+  const answer = await engine.run("messages-messenger/messagesOpenChat", {
+    account: "messenger",
+    conversation: "200",
+  });
 
-test("a chat opens in Messenger at facebook.com/messages", async () => {
-  const opened: string[] = [];
-
-  await openConversation(
-    { openLink: async (url) => void opened.push(url) },
-    { account: "messenger", conversation: "200" },
-  );
-
-  expect(opened).toEqual(["https://www.facebook.com/messages/t/200"]);
+  expect(answer).toEqual({ opened: true });
+  expect(chatLink("200")).toBe("https://www.facebook.com/messages/t/200");
 });
 
 test("a sync with the Messenger connector gone marks the account gone", async () => {
