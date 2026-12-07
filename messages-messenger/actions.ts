@@ -1,28 +1,36 @@
-import type { ActionArgs, JobContext } from "@empty/module-sdk";
+import { type ActionArgs, type JobContext, register } from "@empty/module-sdk";
+import { accounts } from "./accounts";
 import { listOf, objectOf, textOf } from "./json";
-import { CONNECTOR, keptAttachments, keptMessage } from "./messenger";
+import { keptAttachments, keptMessage } from "./messenger";
 
-export async function older(
+const connectorOf = async (context: JobContext, account: string) =>
+  (await context.sources.reported(accounts, account)).connector;
+
+export async function messagesOlder(
   context: JobContext,
-  { conversation, before, limit }: ActionArgs<"messages-messenger/older">,
+  { account, conversation, before, limit }: ActionArgs<"messages-messenger/messagesOlder">,
 ) {
-  const connector = await context.sources.connector({ kind: "stdio" }, CONNECTOR);
   const answer = objectOf(
-    await context.connectors.call(connector, "earlier", { conversation, before, limit }),
+    await context.connectors.call(await connectorOf(context, account), "earlier", {
+      conversation,
+      before,
+      limit,
+    }),
   );
   return { messages: listOf(answer.messages).flatMap((entry) => keptMessage(entry) ?? []) };
 }
 
-export async function search() {
+export async function messagesSearch() {
   return { messages: [] };
 }
 
-export async function attachment(
+export async function messagesAttachment(
   context: JobContext,
-  { id }: ActionArgs<"messages-messenger/attachment">,
+  { account, id }: ActionArgs<"messages-messenger/messagesAttachment">,
 ) {
-  const connector = await context.sources.connector({ kind: "stdio" }, CONNECTOR);
-  const answer = objectOf(await context.connectors.call(connector, "attachment", { id }));
+  const answer = objectOf(
+    await context.connectors.call(await connectorOf(context, account), "attachment", { id }),
+  );
   const file = objectOf(answer.file);
   const base64 = textOf(file.base64);
   const mediaType = textOf(file.media_type);
@@ -33,18 +41,20 @@ export async function attachment(
   };
 }
 
-export async function openAttachment(context: JobContext): Promise<never> {
-  throw context.sources.refusal("cannot_do_here");
-}
+export const chatLink = (conversation: string) =>
+  `https://www.facebook.com/messages/t/${encodeURIComponent(conversation)}`;
 
-export async function showAttachment(context: JobContext): Promise<never> {
-  throw context.sources.refusal("cannot_do_here");
-}
-
-export async function openConversation(
-  context: Pick<JobContext, "openLink">,
-  { conversation }: ActionArgs<"messages-messenger/openConversation">,
+export async function messagesOpenChat(
+  context: JobContext,
+  { conversation }: ActionArgs<"messages-messenger/messagesOpenChat">,
 ) {
-  await context.openLink(`https://www.facebook.com/messages/t/${encodeURIComponent(conversation)}`);
+  await context.navigate(chatLink(conversation));
   return { opened: true };
 }
+
+export const messagesSource = register("messages", "source", {
+  older: messagesOlder,
+  search: messagesSearch,
+  attachment: messagesAttachment,
+  openChat: messagesOpenChat,
+});

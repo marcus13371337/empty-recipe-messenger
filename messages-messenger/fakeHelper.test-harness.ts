@@ -183,17 +183,20 @@ export async function setUp({
   const stop = new AbortController();
   let changes = 0;
   await connector.watch?.(() => (changes += 1), { ...context, signal: stop.signal });
+  const call = async (tool: string, args: JsonObject) => {
+    const found = connector.tools[tool];
+    if (!found) throw new Error(`No tool "${tool}".`);
+    return found.run(args, context);
+  };
   const engine = await testEngine({
     modules: ["messages-messenger", ...alongside],
     connectors: [
-      { name: "messenger", kind: "stdio" },
-      ...otherStdio.map((name) => ({ name, kind: "stdio" as const })),
+      { name: "messenger", transport: "stdio" },
+      ...otherStdio.map((name) => ({ name, transport: "stdio" as const })),
     ],
     connector: async (server, tool, args) => {
       if (server !== "messenger") throw new Error(`${server} has no Messenger.`);
-      const found = connector.tools[tool];
-      if (!found) throw new Error(`No tool "${tool}".`);
-      return found.run(args, context);
+      return call(tool, args);
     },
   });
   const chat = async (source_id: string) => {
@@ -206,5 +209,5 @@ export async function setUp({
     });
     return { conversation, messages };
   };
-  return { engine, fake, chat, changes: () => changes, stop: () => stop.abort() };
+  return { engine, fake, chat, call, changes: () => changes, stop: () => stop.abort() };
 }
