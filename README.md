@@ -10,7 +10,7 @@ A recipe for [Empty](https://start-empty.com): a person's builder agent follows 
 - `messages-messenger/`: the module the builder copies into the app home.
   - `module.ts` states the module and its helper program; `module.written.json` is what the app writes from it, committed so a clone reads its names.
   - `connectors/messenger.ts` speaks the helper's [protocol](https://github.com/marcus13371337/messenger-helper/blob/main/PROTOCOL.md) and keeps what arrives until a sync takes it.
-  - `jobs.ts` syncs and sends through the `messages` module, `actions.ts` answers its earlier-messages and attachment questions.
+  - `accounts.ts` reports the `messenger` connector as the one account, `jobs.ts` syncs and sends it through the `messages` module, and `actions.ts` registers with `messages` as its source: earlier messages, attachments and opening a chat at facebook.com.
   - `messenger.test.ts` runs it all against `fakeHelper.test-harness.ts`, a stand-in for the helper.
 
 ## Checks
