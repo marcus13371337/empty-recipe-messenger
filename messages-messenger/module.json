@@ -1,6 +1,6 @@
 {
   "id": "messages-messenger",
-  "version": "0.8.0",
-  "format": 3,
+  "version": "0.8.1",
+  "format": 7,
   "dependencies": ["messages"]
 }
