@@ -13,10 +13,21 @@ import {
 } from "@empty/module-sdk";
 import { accounts } from "./accounts";
 import { listOf, numberOf, objectOf, textOf } from "./json";
-import { emojiOf, keptListing, keptMessage, type Listed, type Message } from "./messenger";
+import { keptListing, keptMessage, type Listed, type Message } from "./messenger";
 import messenger from "./module";
 
 const OVERLAP_MS = 5 * 60_000;
+
+const NAMED_TAPBACKS = new Map([
+  ["love", "❤️"],
+  ["like", "👍"],
+  ["dislike", "👎"],
+  ["laugh", "😂"],
+  ["emphasize", "‼️"],
+  ["question", "❓"],
+]);
+
+const emojiOf = (kind: string) => NAMED_TAPBACKS.get(kind) ?? kind;
 
 function unique<T extends { id: string }>(values: T[]): T[] {
   return [...new Map(values.map((value) => [value.id, value])).values()];

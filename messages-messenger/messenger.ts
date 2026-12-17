@@ -126,17 +126,6 @@ export function messageOf(raw: JsonValue, people: People): Message | null {
   };
 }
 
-const NAMED_TAPBACKS = new Map([
-  ["love", "❤️"],
-  ["like", "👍"],
-  ["dislike", "👎"],
-  ["laugh", "😂"],
-  ["emphasize", "‼️"],
-  ["question", "❓"],
-]);
-
-export const emojiOf = (kind: string) => NAMED_TAPBACKS.get(kind) ?? kind;
-
 export const reactionOf = (from: string, kind: string, people: People): Reaction => ({
   from: from === people.me ? null : people.person(from),
   from_me: from === people.me,
