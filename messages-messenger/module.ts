@@ -23,7 +23,7 @@ export default defineModule({
     messenger: {
       title: "Messenger helper",
       for: "Keeps your Messenger account connected, so your chats come into Messages and your replies go out.",
-      version: "0.2.1",
+      version: "0.3.0",
       args: [],
       signIn: {
         url: "https://www.facebook.com/",
@@ -31,12 +31,12 @@ export default defineModule({
       },
       platforms: {
         "darwin-arm64": {
-          url: "https://github.com/marcus13371337/messenger-helper/releases/download/v0.2.1/messenger-helper-darwin-arm64",
-          sha256: "5e8aec7e10b9d17a9a9448dc8a35f4002875fcb6ecaa72b389df4f7cd0e527e4",
+          url: "https://github.com/marcus13371337/messenger-helper/releases/download/v0.3.0/messenger-helper-darwin-arm64",
+          sha256: "0d98f77f5617a6d78d3398d91d3d1dd55e0f9b3fce26b5a7da96e76ac535c9d7",
         },
         "darwin-x64": {
-          url: "https://github.com/marcus13371337/messenger-helper/releases/download/v0.2.1/messenger-helper-darwin-x64",
-          sha256: "113642d72677d3e0af455d79d682e77f7252cc10c281dc310db76975b1df3959",
+          url: "https://github.com/marcus13371337/messenger-helper/releases/download/v0.3.0/messenger-helper-darwin-x64",
+          sha256: "9b015ce8f99b2ff47dec787dfc205305d5b4e5e2b339c2c8cf2b7f2dc76d6ead",
         },
       },
     },
