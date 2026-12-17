@@ -280,11 +280,12 @@ export function messengerConnector(): CodeConnector {
       message_id: message,
       emoji,
     });
-    reacted(
+    const changed = reacted(
       message,
       ({ from_me }) => from_me,
       emoji ? { from: null, from_me: true, kind: emoji } : null,
     );
+    if (changed !== null) wait("changed", changed);
     return {};
   };
 
@@ -399,7 +400,7 @@ export function messengerConnector(): CodeConnector {
       },
       react: {
         description:
-          "Leave the person's reaction on a Messenger message, in place of theirs; an empty emoji takes it back",
+          "Leave the person's reaction on a Messenger message, replacing their earlier one; an empty emoji takes it back",
         input: {
           type: "object",
           properties: { conversation: STRING, message: STRING, emoji: { type: "string" } },

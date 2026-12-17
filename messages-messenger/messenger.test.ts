@@ -610,3 +610,24 @@ test("a reaction the person said no to stays waiting with why", async () => {
     reactions: [{ from: null, from_me: true, kind: "love", waiting: "add" }],
   });
 });
+
+test("the person's reaction stays when someone else's arrived just before it", async () => {
+  const { engine, fake, chat, six, message } = await reactable();
+  fake.emit("reaction", {
+    conversation_id: "t1",
+    message_id: six.id ?? "",
+    sender_id: ANNA.id,
+    emoji: "😂",
+    at: new Date().toISOString(),
+  });
+
+  await engine.run("messages/react", { message, kind: "👍" });
+  await engine.job("messages-messenger/sync");
+
+  const [kept] = (await chat("t1")).messages;
+  expect(kept).toMatchObject({ pending: null });
+  expect(kept?.reactions).toMatchObject([
+    { from: { handle: ANNA.id }, from_me: false, kind: "😂" },
+    { from: null, from_me: true, kind: "👍" },
+  ]);
+});
