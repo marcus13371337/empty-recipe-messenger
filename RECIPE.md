@@ -78,6 +78,8 @@ The helper follows Meta's changes, so new releases come often. To move to one:
 
 New versions come as GitHub releases, offered through `empty follow`.
 
+From 0.10.0, once the person said yes to the new helper and it shows as `running`, `empty run messages-messenger/resync` reads the kept chats again, so links kept before get their preview.
+
 From 0.7.2 the connector is in `connectors/`: point the `messenger` args in `connectors.json` at `modules/messages-messenger/connectors/messenger.ts`, delete any leftover `connections/`, and tell the person the app asks again to run it, and that the module may now use every stdio connector but calls only `messenger`.
 
 A copy added by hand before 0.5.0, whose `README.md` ends with `From marcus13371337/empty-recipe-messenger at <commit>.`, stops loading on Empty 0.9.14 and is offered nothing. Once, on the person's yes: `empty recipes get marcus13371337/empty-recipe-messenger <that commit>`, then `empty clone marcus13371337/empty-recipe-messenger/messages-messenger messages-messenger --existing`, then `empty recipes get marcus13371337/empty-recipe-messenger` for the latest release, read and check it as in Add it, and `empty follow messages-messenger`. Delete the old `recipes/empty-recipe-messenger/`.

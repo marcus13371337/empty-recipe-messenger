@@ -147,27 +147,27 @@ const personIn = (value: JsonValue | undefined): Person | null => {
   return handle === null ? null : personOf(handle, textOf(objectOf(value).name));
 };
 
-export const keptAttachments = (value: JsonValue | undefined): Attachment[] =>
-  listOf(value).flatMap((entry) => {
-    const attachment = objectOf(entry);
-    const id = textOf(attachment.id);
-    const size = numberOf(attachment.size);
-    if (id === null) return [];
-    return [
-      {
-        id,
-        name: textOf(attachment.name) ?? "",
-        media_type: textOf(attachment.media_type),
-        ...(size !== null && { size }),
-      },
-    ];
-  });
+export function keptAttachment(value: JsonValue | undefined): Attachment | null {
+  const attachment = objectOf(value);
+  const id = textOf(attachment.id);
+  const size = numberOf(attachment.size);
+  if (id === null) return null;
+  return {
+    id,
+    name: textOf(attachment.name) ?? "",
+    media_type: textOf(attachment.media_type),
+    ...(size !== null && { size }),
+  };
+}
+
+const keptAttachments = (value: JsonValue | undefined): Attachment[] =>
+  listOf(value).flatMap((entry) => keptAttachment(entry) ?? []);
 
 function keptLinkPreview(value: JsonValue | undefined): LinkPreview | null {
   const preview = objectOf(value);
   const url = textOf(preview.url);
   if (!url) return null;
-  return { url, picture: keptAttachments([preview.picture ?? null])[0] ?? null };
+  return { url, picture: keptAttachment(preview.picture) };
 }
 
 export function keptMessage(value: JsonValue): Message | null {

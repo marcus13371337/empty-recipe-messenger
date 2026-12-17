@@ -684,41 +684,16 @@ test("earlier messages bring their shared link's preview", async () => {
   ]);
 });
 
-test("a home that kept a shared link as its title reads it again with its preview", async () => {
-  const sentAt = new Date(Date.now() - 60 * 60_000).toISOString();
-  const { engine } = await setUp({
-    given: (fake) => {
-      fake.chat("t1", [ANNA]);
-      fake.said("t1", ANNA, SHARED, 60, { link: { url: SHARED, title: "A story" } });
-    },
-    kept: {
-      rows: {
-        "messages/accounts": [
-          {
-            id: "kept",
-            source: "messages-messenger",
-            source_id: "messenger",
-            title: "Messenger",
-            synced_at: new Date().toISOString(),
-          },
-        ],
-        "messages/conversations": [{ id: "anna", account: "kept", source_id: "t1" }],
-        "messages/messages": [
-          {
-            account: "kept",
-            conversation: "anna",
-            source_id: "m1",
-            from_me: false,
-            text: "A story",
-            sent_at: sentAt,
-          },
-        ],
-      },
-      stored: { before: "messages-messenger/link-previews", rows: {} },
-    },
-  });
+test("a resync gives a shared link kept as its title its preview", async () => {
+  const { engine, fake, chat } = await setUp();
+  fake.chat("t1", [ANNA]);
+  const said = fake.said("t1", ANNA, "A story", 60);
+  await engine.job("messages-messenger/sync");
+  Object.assign(said, { text: SHARED, link: { url: SHARED, title: "A story" } });
 
-  expect(await engine.collection("messages/messages").query()).toMatchObject([
-    { source_id: "m1", text: SHARED, link_preview: { url: SHARED, picture: null } },
+  await engine.job("messages-messenger/resync");
+
+  expect((await chat("t1")).messages).toMatchObject([
+    { text: SHARED, link_preview: { url: SHARED, picture: null } },
   ]);
 });
