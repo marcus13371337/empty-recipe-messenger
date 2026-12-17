@@ -631,3 +631,69 @@ test("the person's reaction stays when someone else's arrived just before it", a
     { from: null, from_me: true, kind: "👍" },
   ]);
 });
+
+const SHARED = "https://news.example/story";
+const PICTURE = { id: "x1", kind: "image", type: "image/jpeg", name: "", ref: "preview-ref" };
+
+test("a shared link is kept with its preview, and its picture is fetched from the helper", async () => {
+  const { engine, fake, chat } = await setUp();
+  fake.chat("t1", [ANNA]);
+  fake.said("t1", ANNA, SHARED, 5, { link: { url: SHARED, title: "A story", picture: PICTURE } });
+
+  await engine.job("messages-messenger/sync");
+  const [message] = (await chat("t1")).messages;
+  const answer = await engine.run("messages-messenger/messagesAttachment", {
+    account: "messenger",
+    id: message?.link_preview?.picture?.id ?? "",
+  });
+
+  expect(message).toMatchObject({
+    text: SHARED,
+    link_preview: { url: SHARED, picture: { id: "preview-ref", media_type: "image/jpeg" } },
+  });
+  expect(answer).toMatchObject({ kept: "here", file: { media_type: "image/png" } });
+});
+
+test("a shared link that arrives live keeps its preview, without a picture when Messenger sent none", async () => {
+  const { engine, fake, chat } = await setUp();
+  fake.chat("t1", [ANNA]);
+  await engine.job("messages-messenger/sync");
+
+  fake.arrives("t1", ANNA, `read this\n${SHARED}`, { link: { url: SHARED, title: "A story" } });
+  await engine.job("messages-messenger/sync");
+
+  expect((await chat("t1")).messages).toMatchObject([
+    { text: `read this\n${SHARED}`, link_preview: { url: SHARED, picture: null } },
+  ]);
+});
+
+test("earlier messages bring their shared link's preview", async () => {
+  const { engine, fake } = await setUp();
+  fake.chat("t1", [ANNA]);
+  fake.said("t1", ANNA, SHARED, 60, { link: { url: SHARED, picture: PICTURE } });
+
+  const { messages } = (await engine.run("messages-messenger/messagesOlder", {
+    account: "messenger",
+    conversation: "t1",
+    before: new Date().toISOString(),
+    limit: 10,
+  })) as { messages: unknown[] };
+
+  expect(messages).toMatchObject([
+    { link_preview: { url: SHARED, picture: { id: "preview-ref", media_type: "image/jpeg" } } },
+  ]);
+});
+
+test("a resync gives a shared link kept as its title its preview", async () => {
+  const { engine, fake, chat } = await setUp();
+  fake.chat("t1", [ANNA]);
+  const said = fake.said("t1", ANNA, "A story", 60);
+  await engine.job("messages-messenger/sync");
+  Object.assign(said, { text: SHARED, link: { url: SHARED, title: "A story" } });
+
+  await engine.job("messages-messenger/resync");
+
+  expect((await chat("t1")).messages).toMatchObject([
+    { text: SHARED, link_preview: { url: SHARED, picture: null } },
+  ]);
+});

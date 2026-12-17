@@ -1,7 +1,7 @@
 import { type ActionArgs, type JobContext, register } from "@empty/module-sdk";
 import { accounts } from "./accounts";
 import { listOf, objectOf, textOf } from "./json";
-import { keptAttachments, keptMessage } from "./messenger";
+import { keptAttachment, keptMessage } from "./messenger";
 
 const connectorOf = async (context: JobContext, account: string) =>
   (await context.sources.reported(accounts, account)).connector;
@@ -35,7 +35,7 @@ export async function messagesAttachment(
   const base64 = textOf(file.base64);
   const mediaType = textOf(file.media_type);
   return {
-    attachment: keptAttachments([answer.attachment ?? null])[0] ?? { id },
+    attachment: keptAttachment(answer.attachment) ?? { id },
     file: base64 === null || mediaType === null ? null : { base64, media_type: mediaType },
     kept: base64 === null ? ("at_source" as const) : ("here" as const),
   };

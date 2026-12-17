@@ -45,6 +45,7 @@ Tell the person, in your own words, and go on only on their yes:
 
 - Their 100 most recent chats and the last 30 days of messages, in Messages, next to their other chats. They can change both under Settings, or you with `empty set messages-messenger/chats <count>` and `empty set messages-messenger/kept_days <days>`.
 - Replies, with pictures and files, and reactions, from the chat. The app asks before anything is sent, as it does for every send.
+- A shared web link as a box with its preview picture, in chats that are not end-to-end encrypted.
 - Reactions from others and, in one-to-one chats, when their message was read.
 - Names as Messenger has them. Messenger shares no phone numbers or email addresses, so Contacts can't name or picture these people, and chats show initials. With `messages-people` on, each person comes into People unlinked, to be linked once; then chats show the People name.
 
@@ -76,6 +77,8 @@ The helper follows Meta's changes, so new releases come often. To move to one:
 ## Update the recipe
 
 New versions come as GitHub releases, offered through `empty follow`.
+
+From 0.10.0, once the person said yes to the new helper and it shows as `running`, `empty run messages-messenger/resync` reads the kept chats again, so links kept before get their preview.
 
 From 0.7.2 the connector is in `connectors/`: point the `messenger` args in `connectors.json` at `modules/messages-messenger/connectors/messenger.ts`, delete any leftover `connections/`, and tell the person the app asks again to run it, and that the module may now use every stdio connector but calls only `messenger`.
 

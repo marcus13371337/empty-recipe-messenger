@@ -7,6 +7,7 @@ export const SERVICE = "Messenger";
 
 export type Person = { handle: string; kind: "id"; name: string | null };
 export type Attachment = { id: string; name: string; media_type: string | null; size?: number };
+export type LinkPreview = { url: string; picture: Attachment | null };
 export type Reaction = { from: Person | null; from_me: boolean; kind: string };
 export type Message = {
   id: string;
@@ -16,6 +17,7 @@ export type Message = {
   text: string | null;
   sent_at: string;
   attachments: Attachment[];
+  link_preview: LinkPreview | null;
   reactions: Reaction[];
   read_at?: string | null;
 };
@@ -99,6 +101,13 @@ function attachmentOf(raw: JsonValue, message: string): Attachment | null {
   };
 }
 
+function linkPreviewOf(raw: JsonValue | undefined, message: string): LinkPreview | null {
+  const link = objectOf(raw);
+  const url = textOf(link.url);
+  if (!url) return null;
+  return { url, picture: link.picture ? attachmentOf(link.picture, message) : null };
+}
+
 export function messageOf(raw: JsonValue, people: People): Message | null {
   if (!isJsonObject(raw)) return null;
   const id = textOf(raw.id);
@@ -117,6 +126,7 @@ export function messageOf(raw: JsonValue, people: People): Message | null {
     text,
     sent_at: sentAt,
     attachments: listOf(raw.attachments).flatMap((value) => attachmentOf(value, id) ?? []),
+    link_preview: linkPreviewOf(raw.link, id),
     reactions: listOf(raw.reactions).flatMap((value) => {
       const reaction = objectOf(value);
       const from = textOf(reaction.sender_id);
@@ -137,21 +147,28 @@ const personIn = (value: JsonValue | undefined): Person | null => {
   return handle === null ? null : personOf(handle, textOf(objectOf(value).name));
 };
 
-export const keptAttachments = (value: JsonValue | undefined): Attachment[] =>
-  listOf(value).flatMap((entry) => {
-    const attachment = objectOf(entry);
-    const id = textOf(attachment.id);
-    const size = numberOf(attachment.size);
-    if (id === null) return [];
-    return [
-      {
-        id,
-        name: textOf(attachment.name) ?? "",
-        media_type: textOf(attachment.media_type),
-        ...(size !== null && { size }),
-      },
-    ];
-  });
+export function keptAttachment(value: JsonValue | undefined): Attachment | null {
+  const attachment = objectOf(value);
+  const id = textOf(attachment.id);
+  const size = numberOf(attachment.size);
+  if (id === null) return null;
+  return {
+    id,
+    name: textOf(attachment.name) ?? "",
+    media_type: textOf(attachment.media_type),
+    ...(size !== null && { size }),
+  };
+}
+
+const keptAttachments = (value: JsonValue | undefined): Attachment[] =>
+  listOf(value).flatMap((entry) => keptAttachment(entry) ?? []);
+
+function keptLinkPreview(value: JsonValue | undefined): LinkPreview | null {
+  const preview = objectOf(value);
+  const url = textOf(preview.url);
+  if (!url) return null;
+  return { url, picture: keptAttachment(preview.picture) };
+}
 
 export function keptMessage(value: JsonValue): Message | null {
   const raw = objectOf(value);
@@ -168,6 +185,7 @@ export function keptMessage(value: JsonValue): Message | null {
     text: textOf(raw.text),
     sent_at: sentAt,
     attachments: keptAttachments(raw.attachments),
+    link_preview: keptLinkPreview(raw.link_preview),
     reactions: listOf(raw.reactions).flatMap((entry) => {
       const reaction = objectOf(entry);
       const kind = textOf(reaction.kind);
