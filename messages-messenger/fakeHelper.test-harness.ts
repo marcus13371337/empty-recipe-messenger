@@ -172,11 +172,21 @@ export function fakeHelper() {
   };
 }
 
+type Kept = Pick<Parameters<typeof testEngine>[0], "rows" | "stored">;
+
 export async function setUp({
   alongside = [],
   otherStdio = [],
-}: { alongside?: string[]; otherStdio?: string[] } = {}) {
+  kept = {},
+  given = () => {},
+}: {
+  alongside?: string[];
+  otherStdio?: string[];
+  kept?: Kept;
+  given?: (fake: ReturnType<typeof fakeHelper>) => void;
+} = {}) {
   const fake = fakeHelper();
+  given(fake);
   const connector = messengerConnector();
   const mac = { control: async () => "" };
   const session = { keep: async () => {}, read: async () => null, forget: async () => {} };
@@ -190,6 +200,7 @@ export async function setUp({
     return found.run(args, context);
   };
   const engine = await testEngine({
+    ...kept,
     modules: ["messages-messenger", ...alongside],
     connectors: [
       { name: "messenger", transport: "stdio" },
