@@ -137,10 +137,15 @@ async function carryReaction(
     message: row.source_id,
     emoji,
   });
-  const others = reactions
-    .filter(({ from_me }) => from_me !== true)
-    .map(({ waiting: _, ...reaction }) => reaction);
-  return { reactions: emoji ? [...others, { from: null, from_me: true, kind: emoji }] : others };
+  const others = reactions.flatMap(({ from, from_me, kind }) => {
+    const handle = textOf(objectOf(from).handle);
+    const given = textOf(kind);
+    if (from_me === true || handle === null || given === null) return [];
+    const name = textOf(objectOf(from).source_name);
+    return [{ from: { handle, kind: "id" as const, name }, from_me: false, kind: given }];
+  });
+  const mine = emoji ? [{ from: null, from_me: true, kind: emoji }] : [];
+  return { reactions: [...others, ...mine] };
 }
 
 export const { sync, resync } = sourceJobs(messenger, {
