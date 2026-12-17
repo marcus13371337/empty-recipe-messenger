@@ -519,3 +519,94 @@ test("a quiet chat that comes into the listed chats brings its messages within t
     "Back again",
   ]);
 });
+
+async function reactable(reactions: { sender_id: string; emoji: string }[] = []) {
+  const set = await setUp();
+  set.fake.chat("t1", [ANNA]);
+  const six = set.fake.said("t1", ANNA, "Six?", 10, { reactions });
+  set.fake.said("t1", ME, "Let me think", 5);
+  await set.engine.job("messages-messenger/sync");
+  const [message] = (await set.chat("t1")).messages;
+  const reacted = () => set.fake.asked.filter(({ method }) => method === "react");
+  return { ...set, six, message: message?.id ?? "", reacted };
+}
+
+test("a reaction goes to Messenger as its emoji, and the message settles with it beside the others'", async () => {
+  const { engine, chat, six, message, reacted } = await reactable([
+    { sender_id: ANNA.id, emoji: "😂" },
+  ]);
+
+  await engine.run("messages/react", { message, kind: "love" });
+  await engine.job("messages-messenger/sync");
+
+  expect(reacted().map(({ params }) => params)).toEqual([
+    { conversation_id: "t1", message_id: six.id, emoji: "❤️" },
+  ]);
+  const [kept] = (await chat("t1")).messages;
+  expect(kept).toMatchObject({ pending: null, problem: null });
+  expect(kept?.reactions).toMatchObject([
+    { from: { handle: ANNA.id }, from_me: false, kind: "😂" },
+    { from: null, from_me: true, kind: "❤️" },
+  ]);
+});
+
+test("changing a reaction sends only the new one, and the message keeps only it", async () => {
+  const { engine, chat, message, reacted } = await reactable([{ sender_id: ME.id, emoji: "👍" }]);
+
+  await engine.run("messages/react", { message, kind: "😮" });
+  await engine.job("messages-messenger/sync");
+
+  expect(reacted().map(({ params }) => params.emoji)).toEqual(["😮"]);
+  const [kept] = (await chat("t1")).messages;
+  expect(kept).toMatchObject({
+    pending: null,
+    reactions: [{ from: null, from_me: true, kind: "😮" }],
+  });
+});
+
+test("taking a reaction back sends an empty emoji, and the message keeps none of the person's", async () => {
+  const { engine, chat, message, reacted } = await reactable([{ sender_id: ME.id, emoji: "❤️" }]);
+
+  await engine.run("messages/react", { message, kind: "love", remove: true });
+  await engine.job("messages-messenger/sync");
+
+  expect(reacted().map(({ params }) => params.emoji)).toEqual([""]);
+  const [kept] = (await chat("t1")).messages;
+  expect(kept).toMatchObject({ pending: null, reactions: [] });
+});
+
+test("the person's reaction stays when someone reacts after it", async () => {
+  const { engine, fake, chat, six, message } = await reactable();
+  await engine.run("messages/react", { message, kind: "👍" });
+  await engine.job("messages-messenger/sync");
+
+  fake.emit("reaction", {
+    conversation_id: "t1",
+    message_id: six.id ?? "",
+    sender_id: ANNA.id,
+    emoji: "😂",
+    at: new Date().toISOString(),
+  });
+  await engine.job("messages-messenger/sync");
+
+  const [kept] = (await chat("t1")).messages;
+  expect(kept?.reactions).toMatchObject([
+    { from: null, from_me: true, kind: "👍" },
+    { from: { handle: ANNA.id }, from_me: false, kind: "😂" },
+  ]);
+});
+
+test("a reaction the person said no to stays waiting with why", async () => {
+  const { engine, chat, message } = await reactable();
+  engine.refuse("messenger", "react", failureFrom("You said no.", "refused_by_person"));
+
+  await engine.run("messages/react", { message, kind: "love" });
+  await engine.job("messages-messenger/sync");
+
+  const [kept] = (await chat("t1")).messages;
+  expect(kept).toMatchObject({
+    pending: "update",
+    problem: expect.any(String),
+    reactions: [{ from: null, from_me: true, kind: "love", waiting: "add" }],
+  });
+});

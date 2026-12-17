@@ -97,6 +97,7 @@ export function fakeHelper() {
       const withoutRefs = attachments.map(({ ref: _ref, ...attachment }) => attachment);
       return { messages: [{ ...sent, attachments: withoutRefs }] };
     },
+    react: () => ({}),
     attachment: ({ ref }) => {
       const path = join(folder, `${String(ref)}.png`);
       writeFileSync(path, "a picture");
