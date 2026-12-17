@@ -57,4 +57,5 @@ export const messagesSource = register("messages", "source", {
   search: messagesSearch,
   attachment: messagesAttachment,
   openChat: messagesOpenChat,
+  reactions: { kinds: null, most: 1 },
 });

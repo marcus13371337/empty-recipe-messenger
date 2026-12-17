@@ -18,6 +18,7 @@ import {
   messageOf,
   NO_REF,
   People,
+  type Reaction,
   reactionOf,
 } from "../messenger";
 
@@ -67,6 +68,16 @@ export function messengerConnector(): CodeConnector {
     }
     return message;
   };
+  const reacted = (
+    id: string,
+    replaced: (reaction: Reaction) => boolean,
+    added: Reaction | null,
+  ) => {
+    const message = known.get(id);
+    if (!message) return null;
+    const others = message.reactions.filter((reaction) => !replaced(reaction));
+    return remember({ ...message, reactions: added ? [...others, added] : others });
+  };
   const wait = (kind: Waiting["kind"], value: Message | Listed) => {
     seq += 1;
     waiting.push({ seq, kind, value: JSON.parse(JSON.stringify(value)) });
@@ -89,18 +100,15 @@ export function messengerConnector(): CodeConnector {
     },
     reaction: (data) => {
       const { message_id, sender_id, emoji } = objectOf(data);
-      const message = known.get(textOf(message_id) ?? "");
       const from = textOf(sender_id);
-      if (!message || from === null) return false;
-      const others = message.reactions.filter(
-        (reaction) => (reaction.from?.handle ?? people.me) !== from,
-      );
+      if (from === null) return false;
       const kind = textOf(emoji);
-      const changed = {
-        ...message,
-        reactions: kind ? [...others, reactionOf(from, kind, people)] : others,
-      };
-      remember(changed);
+      const changed = reacted(
+        textOf(message_id) ?? "",
+        (reaction) => (reaction.from?.handle ?? people.me) === from,
+        kind ? reactionOf(from, kind, people) : null,
+      );
+      if (changed === null) return false;
       wait("changed", changed);
       return true;
     },
@@ -264,6 +272,23 @@ export function messengerConnector(): CodeConnector {
     }
   };
 
+  const react = async (helper: HelperProgram, args: JsonObject) => {
+    const message = textOf(args.message) ?? "";
+    const emoji = textOf(args.emoji) ?? "";
+    await request(helper, "react", {
+      conversation_id: textOf(args.conversation) ?? "",
+      message_id: message,
+      emoji,
+    });
+    const changed = reacted(
+      message,
+      ({ from_me }) => from_me,
+      emoji ? { from: null, from_me: true, kind: emoji } : null,
+    );
+    if (changed !== null) wait("changed", changed);
+    return {};
+  };
+
   const attachment = async (helper: HelperProgram, id: string) => {
     if (id.startsWith(NO_REF)) {
       throw new Error("Messenger has not handed this file over yet. Try again in a minute.");
@@ -372,6 +397,16 @@ export function messengerConnector(): CodeConnector {
           required: ["conversation"],
         },
         run: (args, { helperProgram }) => send(helperProgram(HELPER), args),
+      },
+      react: {
+        description:
+          "Leave the person's reaction on a Messenger message, replacing their earlier one; an empty emoji takes it back",
+        input: {
+          type: "object",
+          properties: { conversation: STRING, message: STRING, emoji: { type: "string" } },
+          required: ["conversation", "message", "emoji"],
+        },
+        run: (args, { helperProgram }) => react(helperProgram(HELPER), args),
       },
       attachment: {
         description: "One attachment's file",
