@@ -26,6 +26,4 @@ jobs:
           (sleep 900 | "$engine" --home "$home" --secrets-service empty-recipe-ci) &
           for _ in $(seq 1 60); do "$engine" cli status --home "$home" >/dev/null 2>&1 && break; sleep 2; done
           "$engine" cli check messages-messenger --home "$home"
-          diff -u messages-messenger/module.written.json "$home/modules/messages-messenger/module.written.json"
-          ls -la "$home/modules/messages-messenger"
-          cat "$home/modules/messages-messenger/module.written.json"
+          git diff --exit-code -- messages-messenger/module.written.json
